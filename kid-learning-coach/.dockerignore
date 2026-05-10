@@ -1,0 +1,56 @@
+# Repo-root .dockerignore — applied to *all* `docker build` contexts that
+# point at the repo root (e.g. when shipping a monorepo image). The
+# per-service .dockerignores under backend/ and frontend/ are stricter and
+# take precedence inside their own contexts.
+
+.git/
+.gitignore
+.gitattributes
+.github/
+
+# Local secrets — should never enter any image.
+.env
+.env.*
+!.env.example
+!.env.prod.example
+
+# Local-only data
+data/
+vault/
+logs/
+
+# Editor / OS noise
+.DS_Store
+.idea/
+.vscode/
+.cursor/
+
+# Test artefacts
+playwright-report/
+test-results/
+htmlcov/
+.coverage
+
+# Build / dependency caches
+node_modules/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+**/.mypy_cache/
+**/.pytest_cache/
+**/.ruff_cache/
+**/dist/
+**/build/
+**/.vite/
+**/coverage/
+
+# Documentation that doesn't need to ship inside the image — keep
+# DEPLOYMENT.md available for `docker run --rm <image> cat DEPLOYMENT.md`
+# style ops if you want; remove the next line if so.
+docs/
+
+# Misc
+*.log
+*.tmp
+*.bak

@@ -1,0 +1,116 @@
+# syntax=docker/dockerfile:1.7
+# ============================================================================
+# Kid Learning Coach — backend production image
+# ============================================================================
+# Multi-stage. Stage 1 builds wheels with the full toolchain; stage 2 is a
+# slim runtime that only carries the wheels + the app source. Final image
+# target: <300 MB.
+#
+# For reproducibility, pin a digest in your registry mirror; we keep the
+# `FROM` tag-only here so local rebuilds stay ergonomic. Example digest at
+# the time of writing (do not enforce — refresh per-platform):
+#   python:3.11-slim@sha256:8df0e8e... (linux/amd64)
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Stage 1 — build wheels
+# ----------------------------------------------------------------------------
+FROM python:3.11-slim AS builder
+
+ENV PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        libpq-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# Copy only the dependency manifest first so the wheel layer caches across
+# code-only changes.
+COPY pyproject.toml ./
+
+# Resolve runtime dependencies (no `[dev]` extras) into a wheelhouse. We
+# also build a stub wheel for our own package so the runtime stage can
+# install it the same way as a third-party dep — but `pip install -e` is
+# explicitly forbidden in prod.
+RUN pip install --upgrade pip wheel \
+    && mkdir -p /wheels \
+    && pip wheel --wheel-dir=/wheels \
+        fastapi \
+        "uvicorn[standard]" \
+        asyncpg \
+        psycopg2-binary \
+        "sqlalchemy[asyncio]" \
+        alembic \
+        pydantic \
+        pydantic-settings \
+        "python-jose[cryptography]" \
+        cryptography \
+        google-genai \
+        aiosmtplib \
+        email-validator \
+        httpx \
+        websockets \
+        python-multipart \
+        apscheduler
+
+# ----------------------------------------------------------------------------
+# Stage 2 — slim runtime
+# ----------------------------------------------------------------------------
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    UVICORN_WORKERS=2
+
+# `libpq5` is the runtime peer of `libpq-dev` for psycopg2-binary's libpq
+# (psycopg2-binary actually statically links libpq, but keeping libpq5 is
+# cheap and lets ops swap to the non-binary build later). `curl` is used
+# by the HEALTHCHECK below.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libpq5 \
+        curl \
+        ca-certificates \
+        tini \
+    && rm -rf /var/lib/apt/lists/*
+
+# Non-root user (uid 10001, gid 10001). Cloud Run requires the container
+# to run as a non-privileged user; uid 10001 is well-known-safe and avoids
+# clashes with the slim image's `nogroup` default.
+RUN groupadd --system --gid 10001 app \
+    && useradd --system --uid 10001 --gid 10001 --home-dir /app --shell /usr/sbin/nologin app
+
+WORKDIR /app
+
+# Pull the wheelhouse from the builder stage and install everything offline.
+COPY --from=builder /wheels /tmp/wheels
+RUN pip install --no-cache-dir /tmp/wheels/*.whl \
+    && rm -rf /tmp/wheels
+
+# Copy app source. Order matters for layer caching: alembic + entrypoint
+# rarely change, so they go first.
+COPY alembic.ini ./
+COPY alembic ./alembic
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint
+COPY . .
+
+RUN chmod +x /usr/local/bin/docker-entrypoint \
+    && chown -R app:app /app
+
+USER app
+
+EXPOSE 8000
+
+# `/api/health` is mounted by main.py at module load and returns 200/JSON.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://localhost:8000/api/health || exit 1
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/docker-entrypoint"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*"]

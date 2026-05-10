@@ -1,0 +1,53 @@
+# ============================================================================
+# Kid Learning Coach — Fly.io frontend app (nginx + Vite bundle)
+# ============================================================================
+# Deploy:
+#   cd kid-learning-coach
+#   flyctl launch --no-deploy --config deploy/fly/fly.frontend.toml \
+#       --dockerfile frontend/Dockerfile.prod --name klc-frontend
+#   # Point the frontend at the backend's internal Fly DNS name:
+#   flyctl secrets set --app klc-frontend \
+#       BACKEND_UPSTREAM=http://klc-backend.internal:8000 \
+#       API_BASE=https://klc-backend.fly.dev \
+#       WS_BASE=wss://klc-backend.fly.dev
+#   flyctl deploy --config deploy/fly/fly.frontend.toml \
+#       --dockerfile frontend/Dockerfile.prod
+# ============================================================================
+
+app = "klc-frontend"
+primary_region = "iad"
+kill_signal = "SIGINT"
+kill_timeout = "10s"
+
+[build]
+  dockerfile = "frontend/Dockerfile.prod"
+
+[env]
+  PORT = "80"
+
+# nginx is stateless — feel free to scale this horizontally. The backend
+# is the single-instance constraint, not the frontend.
+[http_service]
+  internal_port = 80
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 256
+
+[http_service.concurrency]
+  type = "connections"
+  hard_limit = 500
+  soft_limit = 400

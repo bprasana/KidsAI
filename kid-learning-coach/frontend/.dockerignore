@@ -1,0 +1,32 @@
+# Frontend-specific dockerignore. Anything that survives this file ends
+# up in the build stage, so be aggressive.
+
+# Already-built artefacts — the prod build runs inside the image.
+dist/
+.vite/
+build/
+
+# Node module output — the prod build runs `npm ci` fresh.
+node_modules/
+
+# Tests / fixtures don't ship in the production bundle.
+tests/
+e2e/
+playwright-report/
+test-results/
+coverage/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# IDE / OS noise
+.DS_Store
+.idea/
+.vscode/
+
+# Misc
+*.log
+*.tmp
+*.bak

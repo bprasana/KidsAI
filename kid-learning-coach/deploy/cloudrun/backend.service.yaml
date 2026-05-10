@@ -1,0 +1,145 @@
+# ============================================================================
+# Kid Learning Coach — Cloud Run backend service
+# ============================================================================
+# Apply with:
+#   gcloud run services replace deploy/cloudrun/backend.service.yaml \
+#       --region us-central1
+#
+# Pre-requisites:
+#   * The image klc-backend:prod must already be pushed to Artifact
+#     Registry (see README.md in this folder).
+#   * A Cloud SQL Postgres 16 instance is provisioned and the Cloud Run
+#     service has the Cloud SQL Client role.
+#   * The Secret Manager secrets listed below exist with the right
+#     versions. The service-account on the Cloud Run service must have
+#     `roles/secretmanager.secretAccessor`.
+# ============================================================================
+
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: klc-backend
+  annotations:
+    # Session affinity is REQUIRED for the parent live-mirror WebSocket and
+    # the in-process LATEST_PARENT_EMAILS cache to behave correctly. Without
+    # this, requests round-robin across instances and the cache hit rate
+    # collapses.
+    run.googleapis.com/sessionAffinity: "true"
+    # Use the second-gen execution environment — required for sticky
+    # sessions and for the longer-running WebSockets.
+    run.googleapis.com/execution-environment: gen2
+spec:
+  template:
+    metadata:
+      annotations:
+        # Pin a single instance until in-process state is migrated to
+        # Redis. With min=max=1 and session affinity true, every kid +
+        # parent on this instance lands on the same in-memory pubsub.
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "1"
+        # Cloud Run caps a single connection at 60 minutes regardless;
+        # we keep our request timeout at the upper bound so a kid session
+        # plus its extensions can exhaust the WS without a soft cut.
+        run.googleapis.com/timeout: "3600s"
+        # Required for Cloud SQL Auth Proxy via Unix socket. Replace the
+        # instance connection name placeholder.
+        run.googleapis.com/cloudsql-instances: "PROJECT_ID:REGION:klc-pg"
+        run.googleapis.com/cpu-throttling: "false"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      serviceAccountName: klc-backend@PROJECT_ID.iam.gserviceaccount.com
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT_ID/klc/klc-backend:prod
+          ports:
+            - name: http1
+              containerPort: 8000
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          env:
+            - name: ENV
+              value: prod
+            - name: LOG_LEVEL
+              value: INFO
+            - name: PORT
+              value: "8000"
+            - name: UVICORN_WORKERS
+              value: "2"
+            - name: DATA_DIR
+              value: /tmp/app/data
+            - name: VAULT_DIR
+              value: /tmp/app/vault
+            - name: AUDIT_LOG_DIR
+              value: /tmp/app/logs/audit
+            - name: ALLOWED_ORIGINS
+              value: "https://klc.example.com"
+            # Cloud SQL connection via the Auth Proxy Unix socket.
+            - name: DATABASE_URL
+              value: "postgresql+asyncpg://klc:CHANGE_ME@/klc?host=/cloudsql/PROJECT_ID:REGION:klc-pg"
+            - name: ALEMBIC_DATABASE_URL
+              value: "postgresql://klc:CHANGE_ME@/klc?host=/cloudsql/PROJECT_ID:REGION:klc-pg"
+            - name: SERVER_KEK_BASE64
+              valueFrom:
+                secretKeyRef:
+                  name: klc-server-kek
+                  key: latest
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: klc-jwt-secret
+                  key: latest
+            - name: CHILD_LINK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: klc-child-link-secret
+                  key: latest
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: klc-gemini-api-key
+                  key: latest
+            - name: EMAIL_PROVIDER
+              value: gmail
+            - name: RUN_LIVE_SMTP
+              value: "1"
+            - name: SMTP_HOST
+              value: smtp.gmail.com
+            - name: SMTP_PORT
+              value: "587"
+            - name: SMTP_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: klc-smtp-username
+                  key: latest
+            - name: SMTP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: klc-smtp-password
+                  key: latest
+            - name: SMTP_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: klc-smtp-from
+                  key: latest
+            - name: ADMIN_PARENT_IDS
+              valueFrom:
+                secretKeyRef:
+                  name: klc-admin-parent-ids
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /api/health
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /api/health
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+  traffic:
+    - latestRevision: true
+      percent: 100

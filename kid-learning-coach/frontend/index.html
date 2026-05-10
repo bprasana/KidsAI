@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#5b8def" />
+    <title>Kid Learning Coach</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!--
+      Production: the nginx entrypoint writes a real `/runtime-config.js`
+      that sets `window.__KLC_RUNTIME_CONFIG__` from the container's env.
+      Dev/vitest: the file 404s and the runtimeConfig shim falls back to
+      `import.meta.env.VITE_*`. The 404 is harmless — the `onerror` handler
+      below silently swallows it.
+    -->
+    <script src="/runtime-config.js" onerror="void 0"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

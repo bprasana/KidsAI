@@ -1,0 +1,43 @@
+# Backend-specific dockerignore. Keep this file tight — every byte that
+# escapes COPY winds up in the production image.
+
+# Local Python state
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Tests must not ship in production. They double the image size and
+# leak fixtures (mock keys, fake parents) into the runtime layer.
+tests/
+
+# Local data directories — these are mounted as volumes in dev compose
+# and provided by managed object storage / volumes in prod.
+data/
+vault/
+logs/
+
+# Secrets / env. Never bake these into an image; use the platform's
+# secrets manager.
+.env
+.env.*
+!.env.example
+
+# IDE / OS noise
+.DS_Store
+.idea/
+.vscode/
+
+# Misc
+*.log
+*.tmp
+*.bak

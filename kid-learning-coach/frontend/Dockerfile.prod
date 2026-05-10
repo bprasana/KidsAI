@@ -1,0 +1,75 @@
+# syntax=docker/dockerfile:1.7
+# ============================================================================
+# Kid Learning Coach — frontend production image
+# ============================================================================
+# Multi-stage. Stage 1 builds the Vite bundle; stage 2 serves the static
+# bundle out of nginx with a custom config that:
+#   * SPA-fallbacks unknown paths to /index.html
+#   * proxies /api/  to ${BACKEND_UPSTREAM:-http://backend:8000}
+#   * proxies /api/chat/ws  with the Upgrade headers + 1h read timeout
+#   * sets HSTS + X-Content-Type-Options + X-Frame-Options + Referrer-Policy
+#   * gzips text assets
+#
+# Vite normally bakes VITE_API_BASE / VITE_WS_BASE into the bundle at
+# build time. We instead ship the same image to staging and prod and let
+# the entrypoint generate /usr/share/nginx/html/runtime-config.js from
+# ${API_BASE} + ${WS_BASE} on container start. The bundled JS reads
+# ``window.__KLC_RUNTIME_CONFIG__`` first via ``src/lib/runtimeConfig.ts``.
+#
+# For reproducibility, pin a digest in your registry mirror; we keep the
+# `FROM` tag-only here so local rebuilds stay ergonomic. Example digests:
+#   node:20-alpine@sha256:7c... (linux/amd64)
+#   nginx:1.27-alpine@sha256:b2... (linux/amd64)
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Stage 1 — build the Vite bundle
+# ----------------------------------------------------------------------------
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+# Copy lockfile + manifest first so the install layer caches across
+# code-only changes.
+COPY package.json package-lock.json ./
+
+# `npm ci` is the production install command — strict, reproducible,
+# fails fast on lockfile drift.
+RUN npm ci --no-audit --no-fund
+
+# Copy the rest of the source. .dockerignore excludes node_modules,
+# tests, e2e, dist, .vite, etc.
+COPY . .
+
+# Build the production bundle. We do NOT bake VITE_API_BASE / VITE_WS_BASE
+# here — runtime-config.js handles that on the served HTML page.
+RUN npm run build
+
+# ----------------------------------------------------------------------------
+# Stage 2 — nginx runtime
+# ----------------------------------------------------------------------------
+FROM nginx:1.27-alpine AS runtime
+
+# nginx already runs workers as the unprivileged ``nginx`` user; the
+# master process needs to start as root to bind port 80 inside the
+# container, which is the standard pattern for the official image.
+# All writable paths under /usr/share/nginx/html (where our entrypoint
+# writes runtime-config.js) are chowned to nginx below.
+
+RUN apk add --no-cache curl tini \
+    && rm -rf /usr/share/nginx/html/*
+
+COPY --from=builder /app/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint
+
+RUN chmod +x /usr/local/bin/docker-entrypoint \
+    && chown -R nginx:nginx /usr/share/nginx/html /var/cache/nginx /var/log/nginx /etc/nginx/conf.d
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -fsS http://localhost/ || exit 1
+
+ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/docker-entrypoint"]
+CMD ["nginx", "-g", "daemon off;"]

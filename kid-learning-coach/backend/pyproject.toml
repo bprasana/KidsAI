@@ -1,0 +1,69 @@
+[project]
+name = "kid-learning-coach-backend"
+version = "0.1.0"
+description = "Kid Learning Coach backend (FastAPI + Postgres + Gemini)"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "asyncpg",
+    "psycopg2-binary",
+    "sqlalchemy[asyncio]",
+    "alembic",
+    "pydantic",
+    "pydantic-settings",
+    "python-jose[cryptography]",
+    "cryptography",
+    "google-genai",
+    "aiosmtplib",
+    "email-validator",
+    "httpx",
+    "websockets",
+    "python-multipart",
+    "apscheduler",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "pytest-cov",
+    "mypy",
+    "ruff",
+    "types-python-jose",
+    # Phase 9 follow-up — unit tests use ``sqlite+aiosqlite:///:memory:`` to
+    # avoid spinning up a real Postgres for every fixture; the driver must
+    # be installed before SQLAlchemy can resolve the dialect.
+    "aiosqlite",
+]
+
+[tool.setuptools.packages.find]
+include = ["routes*", "services*", "middleware*", "models*", "jobs*", "utils*", "config*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-ra --strict-markers"
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+ignore_missing_imports = true
+exclude = ["alembic/", "tests/"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# B008: FastAPI's `Depends(...)` is documented as a default-argument value.
+# UP042: `class X(str, Enum)` and `enum.StrEnum` differ on `str(member)` —
+#        switching would silently change behavior; keep the explicit form.
+ignore = ["E501", "B008", "UP042"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests deliberately use `pytest.raises(Exception)` for WebSocket reject
+# checks where the exception type varies across httpx / starlette versions.
+"tests/*" = ["B017"]

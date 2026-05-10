@@ -1,0 +1,406 @@
+/*
+ * Operator (admin) dashboard styles. Same VA-3 quality bar as the parent
+ * dashboard:
+ *   - mobile-first layout, ≥16px font, ≥44px touch targets, AA contrast.
+ *   - palette deliberately matches the parent dashboard (white + slate),
+ *     not the kid chat (saturated blues + emoji), so operators don't confuse
+ *     the two.
+ */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-fg);
+}
+
+.topbar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background: white;
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.25rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.topbarLeft,
+.topbarRight {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.topbarRight {
+  justify-content: flex-end;
+}
+
+.backLink {
+  font-size: 14px;
+  color: var(--color-muted);
+  text-decoration: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-md);
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+}
+.backLink:hover {
+  background: var(--color-primary-soft);
+}
+
+.brand {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+}
+
+.title {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+@media (min-width: 720px) {
+  .topbar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+/* Window toggle (7d / 30d) */
+
+.windowToggle {
+  display: inline-flex;
+  background: #eef1f6;
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.windowToggleButton,
+.windowToggleActive {
+  font-size: 16px;
+  font-weight: 600;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--color-fg);
+  cursor: pointer;
+  min-height: 36px;
+  min-width: 44px;
+}
+.windowToggleButton:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+.windowToggleActive {
+  background: white;
+  color: #1e3a8a;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.muted {
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+/* Buttons (matches parent dashboard but scoped here so we don't import) */
+
+.primaryButton,
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-md);
+  border: none;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.primaryButton {
+  background: var(--color-primary);
+  color: white;
+}
+.primaryButton:hover {
+  filter: brightness(1.05);
+}
+.primaryButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondaryButton {
+  background: #eef1f6;
+  color: var(--color-fg);
+  border: 1px solid #d1d5db;
+}
+.secondaryButton:hover {
+  background: #e2e8f0;
+}
+.secondaryButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.errorBanner {
+  background: #fde2e2;
+  color: #7a1d1d;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  font-size: 16px;
+  border: 1px solid #f3b4b4;
+}
+
+/* KPI grid */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  background: white;
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  border-left: 4px solid #d1d5db;
+  min-height: 130px;
+}
+
+.cardNeutral { border-left-color: #d1d5db; }
+.cardOk { border-left-color: #16a34a; }
+.cardWarn { border-left-color: #ca8a04; }
+.cardAlert { border-left-color: #dc2626; }
+
+.cardHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.cardLabel {
+  margin: 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.cardValue {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-fg);
+}
+
+.smallValue {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
+.bigNumber { font-weight: 700; }
+.dimNumber { color: var(--color-muted); font-weight: 600; font-size: 22px; }
+
+.cardSubline {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.cardFooter {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+/* Token breakdown table */
+
+.tableScroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.tokenTable,
+.eventsTableEl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tokenTable th,
+.eventsTableEl th {
+  text-align: left;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+  font-weight: 600;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.tokenTable td,
+.eventsTableEl td {
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid #f3f5f9;
+  vertical-align: top;
+}
+
+.tokenTable tr:last-child td,
+.eventsTableEl tr:last-child td {
+  border-bottom: none;
+}
+
+.tableMono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.tableEmpty {
+  text-align: center;
+  color: var(--color-muted);
+  padding: 1rem !important;
+}
+
+/* Sentiment block */
+
+.sentimentBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sentimentRow {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.sentimentLabel {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+  font-weight: 600;
+}
+
+.sentimentList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sentimentItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #f3f5f9;
+  border-radius: 999px;
+  padding: 0.25rem 0.6rem;
+  font-size: 14px;
+}
+
+.sentimentCount {
+  font-weight: 700;
+  background: white;
+  border-radius: 999px;
+  padding: 0 0.45rem;
+  font-size: 13px;
+}
+
+.sentimentRating {
+  font-size: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Events table card */
+
+.eventsCard {
+  background: white;
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.eventsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.eventsTitle {
+  margin: 0;
+  font-size: 18px;
+}
+
+.eventsFilterLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 14px;
+}
+
+.eventsFilterLabelText {
+  color: var(--color-muted);
+}
+
+.eventsFilter {
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid #d1d5db;
+  background: white;
+  color: var(--color-fg);
+}
+
+.eventsFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 18px;
+}
+
+@media (max-width: 480px) {
+  .shell {
+    padding: 1rem;
+  }
+  .cardValue {
+    font-size: 24px;
+  }
+}

@@ -1,0 +1,63 @@
+# ============================================================================
+# Kid Learning Coach — Cloud Run frontend service
+# ============================================================================
+# Apply with:
+#   gcloud run services replace deploy/cloudrun/frontend.service.yaml \
+#       --region us-central1
+# ============================================================================
+
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: klc-frontend
+  annotations:
+    run.googleapis.com/execution-environment: gen2
+spec:
+  template:
+    metadata:
+      annotations:
+        # nginx is stateless — let it scale to zero. The startup boost
+        # keeps cold-start time well under a second.
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "5"
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/startup-cpu-boost: "true"
+    spec:
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT_ID/klc/klc-frontend:prod
+          ports:
+            - name: http1
+              containerPort: 80
+          resources:
+            limits:
+              cpu: "1"
+              memory: 256Mi
+          env:
+            - name: PORT
+              value: "80"
+            # Cloud Run services don't share an internal hostname the way
+            # Render or Fly do; we must use the backend's public URL, which
+            # is fine because the inbound TLS is terminated by Google's
+            # frontend before nginx ever sees the bytes.
+            - name: API_BASE
+              value: "https://klc-backend-XXXX-uc.a.run.app"
+            - name: WS_BASE
+              value: "wss://klc-backend-XXXX-uc.a.run.app"
+            - name: BACKEND_UPSTREAM
+              value: "https://klc-backend-XXXX-uc.a.run.app"
+          startupProbe:
+            httpGet:
+              path: /
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+  traffic:
+    - latestRevision: true
+      percent: 100

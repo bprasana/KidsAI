@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: klc-postgres
+    environment:
+      POSTGRES_USER: klc
+      POSTGRES_PASSWORD: klc
+      POSTGRES_DB: klc
+    ports:
+      - "5432:5432"
+    volumes:
+      - klc-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U klc -d klc"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: klc-backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://klc:klc@postgres:5432/klc
+      ALEMBIC_DATABASE_URL: postgresql://klc:klc@postgres:5432/klc
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./data:/app/data
+      - ./vault:/app/vault
+      - ./logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command:
+      - "sh"
+      - "-c"
+      - "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: klc-frontend
+    environment:
+      VITE_API_BASE: http://localhost:8000
+      VITE_WS_BASE: ws://localhost:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - klc-frontend-node-modules:/app/node_modules
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    depends_on:
+      - backend
+
+volumes:
+  klc-pg-data:
+  klc-frontend-node-modules:

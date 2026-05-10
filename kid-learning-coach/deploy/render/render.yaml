@@ -1,0 +1,133 @@
+# ============================================================================
+# Kid Learning Coach — Render blueprint
+# ============================================================================
+# Deploy with the Render dashboard:
+#   1. Push this repo to GitHub.
+#   2. Render dashboard → New → Blueprint → connect repo, point at
+#      `deploy/render/render.yaml`.
+#   3. Render reads this file, provisions Postgres, backend, frontend.
+#
+# Or via the CLI:
+#   render blueprint launch --file deploy/render/render.yaml
+# ============================================================================
+
+databases:
+  - name: klc-postgres
+    plan: free                  # bump to `starter` ($7/mo) for prod
+    databaseName: klc
+    user: klc
+    region: oregon
+    postgresMajorVersion: 16
+    ipAllowList: []             # only Render-internal access
+
+services:
+  # --------------------------------------------------------------------------
+  # Backend — FastAPI + uvicorn
+  # --------------------------------------------------------------------------
+  - type: web
+    name: klc-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile.prod
+    dockerContext: ./backend
+    plan: starter               # $7/mo, 512 MB RAM. Bump to standard ($25)
+                                # if Gemini streaming saturates memory.
+    region: oregon
+    healthCheckPath: /api/health
+    autoDeploy: true
+    # IMPORTANT: numInstances must stay at 1 until the in-process caches
+    # (LATEST_PARENT_EMAILS + live-mirror pubsub) are migrated to Redis.
+    # Render does not currently offer sticky sessions on web services, so
+    # horizontal scaling would split kid sessions across pods and break
+    # the parent live mirror. See DEPLOYMENT.md → "what to harden" for
+    # the migration plan.
+    numInstances: 1
+    envVars:
+      - key: ENV
+        value: prod
+      - key: LOG_LEVEL
+        value: INFO
+      - key: PORT
+        value: "8000"
+      - key: UVICORN_WORKERS
+        value: "2"
+      - key: DATA_DIR
+        value: /var/data/app/data
+      - key: VAULT_DIR
+        value: /var/data/app/vault
+      - key: AUDIT_LOG_DIR
+        value: /var/data/app/logs/audit
+      # Render injects DATABASE_URL as `postgres://...`; SQLAlchemy with
+      # asyncpg wants `postgresql+asyncpg://...`. We map both keys to the
+      # same DB and let the entrypoint pick the right one.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: klc-postgres
+          property: connectionString
+      - key: ALEMBIC_DATABASE_URL
+        fromDatabase:
+          name: klc-postgres
+          property: connectionString
+      # Secrets — set via Render dashboard or `render env set`.
+      - key: SERVER_KEK_BASE64
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CHILD_LINK_SECRET
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: gmail
+      - key: RUN_LIVE_SMTP
+        value: "1"
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ADMIN_PARENT_IDS
+        sync: false
+    disk:
+      name: klc-vault
+      mountPath: /var/data
+      sizeGB: 3                 # holds data/, vault/, logs/
+
+  # --------------------------------------------------------------------------
+  # Frontend — nginx serving the Vite bundle
+  # --------------------------------------------------------------------------
+  - type: web
+    name: klc-frontend
+    runtime: docker
+    dockerfilePath: ./frontend/Dockerfile.prod
+    dockerContext: ./frontend
+    plan: starter
+    region: oregon
+    healthCheckPath: /
+    autoDeploy: true
+    numInstances: 1
+    envVars:
+      - key: PORT
+        value: "80"
+      # Render web services share an internal `<service>.internal` DNS
+      # entry inside the same project; the frontend nginx proxies /api/
+      # straight to the backend without a public hop.
+      - key: BACKEND_UPSTREAM
+        value: http://klc-backend:8000
+      - key: API_BASE
+        fromService:
+          type: web
+          name: klc-backend
+          property: hostport     # e.g. https://klc-backend.onrender.com
+      # Render web services accept WSS on the same hostname as HTTPS.
+      - key: WS_BASE
+        fromService:
+          type: web
+          name: klc-backend
+          property: hostport

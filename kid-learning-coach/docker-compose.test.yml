@@ -1,0 +1,19 @@
+# Used by integration tests (TA-2). Spins up a separate postgres on :5433
+# so it doesn't collide with a developer's local instance.
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: klc-postgres-test
+    environment:
+      POSTGRES_USER: klc
+      POSTGRES_PASSWORD: klc
+      POSTGRES_DB: klc_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U klc -d klc_test"]
+      interval: 3s
+      timeout: 2s
+      retries: 10

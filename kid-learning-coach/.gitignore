@@ -1,0 +1,29 @@
+.env
+.env.local
+.env.*.local
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+node_modules/
+dist/
+build/
+.vite/
+playwright-report/
+test-results/
+.DS_Store
+*.log
+
+# Encrypted at rest -- still gitignore so dev data doesn't sneak into git
+data/
+vault/
+logs/
+
+# Allow templates so the directories exist
+!data/.gitkeep
+!vault/.gitkeep
+!logs/.gitkeep
+!logs/audit/.gitkeep

@@ -1,0 +1,100 @@
+# ============================================================================
+# Kid Learning Coach — production compose
+# ============================================================================
+# This file is INTENTIONALLY a sibling of docker-compose.yml (the dev stack).
+# Bring this stack up with:
+#
+#   cp .env.prod.example .env.prod    # fill in real values
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+#
+# It does NOT mount source from the host (everything is baked into the
+# image), uses Dockerfile.prod for both services, runs alembic migrations
+# in the backend entrypoint, and never exposes Postgres to the public
+# Internet. To enable temporary ops access, uncomment the `ports` block on
+# `postgres` and use `docker compose ... port postgres 5432`.
+# ============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: klc-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-klc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-klc}
+      POSTGRES_DB: ${POSTGRES_DB:-klc}
+    # NOTE: no `ports:` by default. Postgres is reachable from `backend`
+    # via the compose network. To grant ops access from the host, set
+    # POSTGRES_HOST_PORT in .env.prod and uncomment:
+    # ports:
+    #   - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - klc-pg-data-prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-klc} -d ${POSTGRES_DB:-klc}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    mem_limit: 1g
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    image: klc-backend:prod
+    container_name: klc-backend-prod
+    restart: unless-stopped
+    env_file:
+      - .env.prod
+    environment:
+      # `DATABASE_URL` is allowed to come from .env.prod, but if it isn't
+      # set we default to the in-network Postgres so a vanilla
+      # `docker compose -f docker-compose.prod.yml up` still works.
+      DATABASE_URL: ${DATABASE_URL:-postgresql+asyncpg://klc:klc@postgres:5432/klc}
+      ALEMBIC_DATABASE_URL: ${ALEMBIC_DATABASE_URL:-postgresql://klc:klc@postgres:5432/klc}
+      ENV: ${ENV:-prod}
+      UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    mem_limit: 1g
+    # No published port by default — frontend nginx proxies /api/. To
+    # expose the API directly (e.g. for an external reverse proxy or a
+    # health-check probe), uncomment the next two lines.
+    # ports:
+    #   - "127.0.0.1:8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    image: klc-frontend:prod
+    container_name: klc-frontend-prod
+    restart: unless-stopped
+    environment:
+      # Same image, different env, same SPA bundle. The container
+      # entrypoint writes /runtime-config.js from these values on boot.
+      API_BASE: ${API_BASE:-}
+      WS_BASE: ${WS_BASE:-}
+      BACKEND_UPSTREAM: ${BACKEND_UPSTREAM:-http://backend:8000}
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_HOST_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 256m
+
+volumes:
+  klc-pg-data-prod:

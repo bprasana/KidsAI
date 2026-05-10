@@ -1,0 +1,28 @@
+Metadata-Version: 2.4
+Name: kid-learning-coach-backend
+Version: 0.1.0
+Summary: Kid Learning Coach backend (FastAPI + Postgres + Gemini)
+Requires-Python: >=3.11
+Requires-Dist: fastapi
+Requires-Dist: uvicorn[standard]
+Requires-Dist: asyncpg
+Requires-Dist: sqlalchemy[asyncio]
+Requires-Dist: alembic
+Requires-Dist: pydantic
+Requires-Dist: pydantic-settings
+Requires-Dist: python-jose[cryptography]
+Requires-Dist: cryptography
+Requires-Dist: google-genai
+Requires-Dist: aiosmtplib
+Requires-Dist: email-validator
+Requires-Dist: httpx
+Requires-Dist: websockets
+Requires-Dist: python-multipart
+Requires-Dist: apscheduler
+Provides-Extra: dev
+Requires-Dist: pytest; extra == "dev"
+Requires-Dist: pytest-asyncio; extra == "dev"
+Requires-Dist: pytest-cov; extra == "dev"
+Requires-Dist: mypy; extra == "dev"
+Requires-Dist: ruff; extra == "dev"
+Requires-Dist: types-python-jose; extra == "dev"
