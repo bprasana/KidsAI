@@ -27,3 +27,6 @@ logs/
 !vault/.gitkeep
 !logs/.gitkeep
 !logs/audit/.gitkeep
+
+# Python virtualenv (created by .cursor/install.sh)
+.venv/

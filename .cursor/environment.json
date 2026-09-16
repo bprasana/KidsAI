@@ -1,0 +1,16 @@
+{
+  "name": "Kid Learning Coach",
+  "install": "bash .cursor/install.sh",
+  "start": "bash .cursor/start.sh",
+  "terminals": [
+    {
+      "name": "backend",
+      "command": "cd kid-learning-coach/backend && source .venv/bin/activate && uvicorn main:app --host 0.0.0.0 --port 8000 --reload"
+    },
+    {
+      "name": "frontend",
+      "command": "cd kid-learning-coach/frontend && VITE_API_BASE=http://localhost:8000 VITE_WS_BASE=ws://localhost:8000 npm run dev -- --host 0.0.0.0"
+    }
+  ],
+  "ports": [8000, 5173, 5432]
+}
